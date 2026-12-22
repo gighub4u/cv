@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Deployment Architecture | DevOps Portfolio</title>
+
+  <!-- Fonts: Inter for UI, JetBrains Mono for Terminal & Metadata -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0c1322',
+              800: '#131d33',
+            },
+            accent: {
+              traffic: '#38bdf8', // Cyan
+              alert: '#10b981',   // Emerald
+              cicd: '#f59e0b',    // Amber
+              iac: '#a855f7',     // Purple
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Deep navy dot/grid matrix background */
+    body {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px, 56px 56px, 56px 56px;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphic Node Cards */
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.15), 0 8px 32px rgba(0, 0, 0, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .glass-card.node-selected {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.35), inset 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .glass-card.node-pulse {
+      animation: nodePulseRing 0.9s ease-out;
+    }
+
+    @keyframes nodePulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); }
+      70% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+
+    /* SVG Path Transitions */
+    .arch-path {
+      fill: none;
+      stroke-linecap: round;
+      transition: opacity 0.3s ease, stroke-width 0.3s ease;
+    }
+
+    .arch-path-dimmed {
+      opacity: 0.12 !important;
+    }
+
+    .arch-path-highlighted {
+      opacity: 1 !important;
+      stroke-width: 2.8px !important;
+      filter: drop-shadow(0 0 6px currentColor);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Terminal blinking cursor */
+    .cursor-blink {
+      animation: blink 1.1s step-end infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-sky-500/30 selection:text-sky-200 pb-48">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070b14]/85 backdrop-blur-xl">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Left: Terminal Badge & Title -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.12)]">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span class="font-mono text-xs font-semibold text-emerald-400 tracking-tight">&gt;_ Infra.Topology --live</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-100">
+          Live Deployment Architecture
+        </h1>
+      </div>
+
+      <!-- Right: Flow Filter Pills -->
+      <nav aria-label="Flow Filters" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button data-filter="all" class="filter-pill active px-3 py-1.5 rounded-full text-xs font-medium font-mono transition-all border border-sky-400/50 bg-sky-500/15 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.2)]">
+          All Flows
+        </button>
+        <button data-filter="traffic" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium font-mono transition-all border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:text-sky-300 hover:border-sky-500/40">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#38bdf8] mr-1.5"></span>Live Traffic
+        </button>
+        <button data-filter="alert" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium font-mono transition-all border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:text-emerald-300 hover:border-emerald-500/40">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#10b981] mr-1.5"></span>Alert Pipeline
+        </button>
+        <button data-filter="cicd" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium font-mono transition-all border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:text-amber-300 hover:border-amber-500/40">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#f59e0b] mr-1.5"></span>App CI/CD
+        </button>
+        <button data-filter="iac" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium font-mono transition-all border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:text-purple-300 hover:border-purple-500/40">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#a855f7] mr-1.5"></span>IaC &amp; Failover
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== SIMULATION TOOLBAR & LEGEND ==================== -->
+  <section class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-5 pb-2">
+    <div class="glass-card rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <!-- Simulation Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="font-mono text-[11px] uppercase tracking-wider text-slate-400 mr-1">Simulations:</span>
+
+        <button id="sim-https" class="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-semibold transition-all active:scale-95">
+          <svg class="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/></svg>
+          Simulate HTTPS Visit
+        </button>
+
+        <button id="sim-alert" class="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition-all active:scale-95">
+          <svg class="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+          Simulate Contact Form Alert
+        </button>
+
+        <button id="sim-iac" class="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/40 text-purple-300 text-xs font-semibold transition-all active:scale-95">
+          <svg class="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+          Simulate IaC Failover Run
+        </button>
+      </div>
+
+      <!-- Color Legend & Hint -->
+      <div class="flex flex-wrap items-center gap-4 text-[11px] font-mono text-slate-400 border-t xl:border-t-0 border-slate-800 pt-2.5 xl:pt-0">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#38bdf8] shadow-[0_0_6px_#38bdf8]"></span>HTTPS Traffic</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#10b981] shadow-[0_0_6px_#10b981]"></span>Encrypted Alerts</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#f59e0b] shadow-[0_0_6px_#f59e0b]"></span>App CI/CD</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#a855f7] shadow-[0_0_6px_#a855f7]"></span>IaC / Failover</div>
+        <span class="hidden sm:inline text-slate-500">| Click any node to inspect</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== INTERACTIVE ARCHITECTURE CANVAS ==================== -->
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-4 flex-1">
+    <div class="w-full overflow-x-auto pb-4 rounded-2xl">
+      <!-- Canvas Container (min-width guarantees crisp routing on mobile via horizontal scroll) -->
+      <div id="arch-canvas" class="relative min-w-[1080px] p-6 sm:p-8 rounded-2xl border border-slate-800/70 bg-slate-950/40">
+
+        <!-- Dynamic SVG Connection Layer -->
+        <svg id="connections-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
+          <defs>
+            <!-- Arrowhead Markers -->
+            <marker id="arrow-traffic" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-alert" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#10b981" />
+            </marker>
+            <marker id="arrow-cicd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f59e0b" />
+            </marker>
+            <marker id="arrow-iac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#a855f7" />
+            </marker>
+
+            <!-- Glow Filter for Burst Pulses -->
+            <filter id="glow-strong" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <g id="svg-paths-layer"></g>
+          <g id="svg-particles-layer"></g>
+          <g id="svg-bursts-layer"></g>
+        </svg>
+
+        <!-- ==================== ROW 1: EDGE & EXTERNAL ==================== -->
+        <div class="relative z-20 grid grid-cols-12 gap-6 mb-14 items-center">
+          <!-- Internet / Visitors -->
+          <div class="col-span-4">
+            <div id="node-internet" data-node="internet" class="arch-node glass-card rounded-2xl p-4 cursor-pointer border-sky-500/30">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/></svg>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-100">Internet / Visitors</h3>
+                    <p class="text-[11px] font-mono text-sky-400">HTTPS :443 (TLS 1.3)</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/30">EDGE</span>
+              </div>
+              <p class="mt-2.5 text-xs text-slate-400">Recruiters &amp; visitors accessing the online CV and submitting contact events.</p>
+            </div>
+          </div>
+
+          <div class="col-span-4 flex justify-center">
+            <div class="px-3 py-1 rounded-full border border-slate-800 bg-slate-900/70 font-mono text-[10px] text-slate-400 uppercase tracking-widest">
+              Public Ingress &amp; Outbound Egress
+            </div>
+          </div>
+
+          <!-- Private Telegram Channel -->
+          <div class="col-span-4">
+            <div id="node-telegram" data-node="telegram" class="arch-node glass-card rounded-2xl p-4 cursor-pointer border-emerald-500/30">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-100">Private Telegram Channel</h3>
+                    <p class="text-[11px] font-mono text-emerald-400">Bot API / Outbound HTTPS</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">ALERTS</span>
+              </div>
+              <p class="mt-2.5 text-xs text-slate-400">Receives encrypted contact form alerts &amp; system notifications strictly from isolated backend pods.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== ROW 2: HYPERVISOR CONTAINER ==================== -->
+        <div id="node-hypervisor" data-node="hypervisor" class="arch-node relative z-20 rounded-3xl border-2 border-dashed border-purple-500/40 bg-purple-950/10 p-6 mb-16 transition-all hover:border-purple-400/70">
+          <!-- Hypervisor Header Tag -->
+          <div class="flex items-center justify-between mb-5">
+            <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-slate-900/90 border border-purple-500/40 cursor-pointer">
+              <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/></svg>
+              <span class="font-mono text-xs font-bold text-purple-300">HYPERVISOR HOST LAYER</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-200">Terraform Provisioned VMs</span>
+            </div>
+            <span class="font-mono text-[11px] text-slate-400">Bare-Metal Virtualization Boundary</span>
+          </div>
+
+          <!-- Inside Hypervisor Grid: LB VM + Kubernetes Cluster -->
+          <div class="grid grid-cols-12 gap-8 items-center">
+            <!-- Load Balancer VM -->
+            <div class="col-span-4">
+              <div id="node-lb" data-node="lb" class="arch-node glass-card rounded-2xl p-5 cursor-pointer border-sky-500/35">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z"/></svg>
+                    </div>
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-100">Load Balancer VM</h3>
+                      <p class="text-[11px] font-mono text-sky-400">HAProxy / NGINX Reverse Proxy</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">Terraform Provisioned</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30">Ansible Configured</span>
+                </div>
+                <p class="mt-2.5 text-xs text-slate-400">Terminates edge traffic and forwards encrypted HTTPS directly to Traefik Ingress.</p>
+              </div>
+            </div>
+
+            <!-- Kubernetes Cluster Box -->
+            <div class="col-span-8">
+              <div id="node-k8s" data-node="k8s" class="arch-node rounded-2xl border border-sky-500/40 bg-slate-900/65 p-5 shadow-[0_0_30px_rgba(56,189,248,0.08)]">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div class="flex items-center gap-2 cursor-pointer">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                    <h3 class="font-mono text-xs font-bold text-sky-300 tracking-wide">KUBERNETES CLUSTER</h3>
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-md text-[10px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">Provisioned via Terraform</span>
+                </div>
+
+                <!-- Inside K8s: Traefik + 2 Namespaces -->
+                <div class="grid grid-cols-12 gap-5 items-center">
+                  <!-- Traefik Ingress Controller -->
+                  <div class="col-span-5">
+                    <div id="node-traefik" data-node="traefik" class="arch-node glass-card rounded-xl p-4 cursor-pointer border-sky-400/35">
+                      <div class="flex items-center gap-2.5 mb-2">
+                        <div class="p-2 rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+                        </div>
+                        <div>
+                          <h4 class="text-xs font-bold text-slate-100">Traefik Ingress</h4>
+                          <p class="text-[10px] font-mono text-sky-400">HTTPS Controller</p>
+                        </div>
+                      </div>
+                      <p class="text-[11px] text-slate-400 leading-relaxed">TLS routing &amp; path-based dispatch between LB VM and cluster namespaces.</p>
+                    </div>
+                  </div>
+
+                  <!-- Namespaces Stack -->
+                  <div class="col-span-7 flex flex-col gap-4">
+                    <!-- Namespace 1: Frontend -->
+                    <div id="node-frontend" data-node="frontend" class="arch-node glass-card rounded-xl p-3.5 cursor-pointer border-sky-500/30">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono text-[10px] border border-sky-500/30">ns: cv-frontend</span>
+                        <span class="flex items-center gap-1 text-[10px] font-mono text-emerald-400">
+                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>3/3 Pods Ready
+                        </span>
+                      </div>
+                      <h4 class="text-xs font-bold text-slate-100">Online CV Frontend Pods</h4>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Serves static &amp; interactive CV web application.</p>
+                    </div>
+
+                    <!-- Namespace 2: Isolated Backend -->
+                    <div id="node-backend" data-node="backend" class="arch-node glass-card rounded-xl p-3.5 cursor-pointer border-emerald-500/35">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">ns: cv-backend</span>
+                        <span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 font-mono text-[9px] border border-rose-500/30">NetPol: Isolated</span>
+                      </div>
+                      <h4 class="text-xs font-bold text-slate-100">Isolated Backend Pods</h4>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Contact forms, event mechanics &amp; outbound Telegram alerts.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== ROW 3: CI/CD, IaC & FAILOVER CONTROL PLANE ==================== -->
+        <div class="relative z-20 rounded-3xl border border-slate-700/70 bg-slate-900/45 p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+            <div class="inline-flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+              <h2 class="font-mono text-xs font-bold text-slate-200 tracking-wider uppercase">CI/CD, IaC &amp; Failover Control Plane</h2>
+            </div>
+            <span class="font-mono text-[11px] text-slate-400">Decoupled App Delivery &amp; Infrastructure Failover</span>
+          </div>
+
+          <div class="grid grid-cols-12 gap-5">
+            <!-- GitLab Server -->
+            <div class="col-span-3">
+              <div id="node-gitlab" data-node="gitlab" class="arch-node glass-card rounded-2xl p-4 cursor-pointer h-full border-amber-500/35">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[9px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">APP CI/CD</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-100">GitLab Server</h3>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">Separate VM (Terraform)</span>
+                <p class="mt-2 text-xs text-slate-400">Hosts Git repos &amp; runs App CI/CD pipelines deploying directly to K8s.</p>
+              </div>
+            </div>
+
+            <!-- Jenkins Failover Server -->
+            <div class="col-span-3">
+              <div id="node-jenkins" data-node="jenkins" class="arch-node glass-card rounded-2xl p-4 cursor-pointer h-full border-purple-500/40">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="p-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"/></svg>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[9px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">IaC CI/CD</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-100">Jenkins Failover Server</h3>
+                <p class="mt-2 text-xs text-slate-400">Executes Terraform pipelines independently from GitLab for failover resilience.</p>
+              </div>
+            </div>
+
+            <!-- MinIO S3 Backend -->
+            <div class="col-span-3">
+              <div id="node-minio" data-node="minio" class="arch-node glass-card rounded-2xl p-4 cursor-pointer h-full border-purple-500/35">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="p-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[9px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">S3 STATE</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-100">MinIO (S3 Backend)</h3>
+                <p class="mt-2 text-xs text-slate-400">Stores versioned &amp; locked Terraform <code class="text-purple-300">.tfstate</code> files bidirectionally.</p>
+              </div>
+            </div>
+
+            <!-- Ansible Automation -->
+            <div class="col-span-3">
+              <div id="node-ansible" data-node="ansible" class="arch-node glass-card rounded-2xl p-4 cursor-pointer h-full border-purple-500/35">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="p-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z"/></svg>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[9px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">CONFIG MGMT</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-100">Ansible Automation</h3>
+                <p class="mt-2 text-xs text-slate-400">Declaratively configures OS hardening &amp; reverse proxy rules on the LB VM.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /#arch-canvas -->
+    </div>
+  </main>
+
+  <!-- ==================== CLICK-TO-INSPECT SIDE DRAWER / MODAL ==================== -->
+  <div id="inspector-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 hidden transition-opacity"></div>
+  <aside id="inspector-panel" class="fixed top-0 right-0 h-full w-full sm:w-[400px] z-50 bg-[#0b1120]/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span id="insp-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+        <h2 id="insp-title" class="text-base font-bold text-slate-100">Node Inspector</h2>
+      </div>
+      <button id="close-inspector" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Close Inspector">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="p-5 overflow-y-auto flex-1 space-y-5 text-sm">
+      <!-- Metadata Grid -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="text-[10px] font-mono uppercase text-slate-500">Layer / Namespace</div>
+          <div id="insp-layer" class="font-mono text-xs text-sky-300 mt-1 font-semibold">-</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="text-[10px] font-mono uppercase text-slate-500">Managed By</div>
+          <div id="insp-managed" class="font-mono text-xs text-purple-300 mt-1 font-semibold">-</div>
+        </div>
+      </div>
+
+      <!-- Role -->
+      <div>
+        <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1.5">Primary Role</h3>
+        <p id="insp-role" class="text-slate-300 leading-relaxed text-xs bg-slate-900/50 p-3.5 rounded-xl border border-slate-800/80"></p>
+      </div>
+
+      <!-- Security / Isolation -->
+      <div>
+        <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1.5">Security &amp; Isolation</h3>
+        <p id="insp-security" class="text-emerald-300/90 leading-relaxed text-xs bg-emerald-950/20 p-3.5 rounded-xl border border-emerald-500/25"></p>
+      </div>
+
+      <!-- Dependencies -->
+      <div class="grid grid-cols-1 gap-3">
+        <div>
+          <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1.5">Upstream (Inbound)</h3>
+          <div id="insp-upstream" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-1.5">Downstream (Outbound)</h3>
+          <div id="insp-downstream" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== LIVE TELEMETRY & EVENT STREAM CONSOLE ==================== -->
+  <section id="telemetry-dock" class="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#060a12]/95 backdrop-blur-xl shadow-[0_-10px_30px_rgba(0,0,0,0.6)] transition-all duration-300">
+    <!-- Console Header -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex items-center justify-between border-b border-slate-800/80">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="font-mono text-xs font-semibold text-slate-200">Live Telemetry &amp; Event Stream</span>
+        <span class="hidden sm:inline font-mono text-[10px] text-slate-500">stdout://infra-events</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="clear-logs" class="px-2.5 py-1 rounded-md font-mono text-[11px] text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
+          Clear
+        </button>
+        <button id="toggle-console" class="px-2.5 py-1 rounded-md font-mono text-[11px] bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition-colors">
+          Collapse
+        </button>
+      </div>
+    </div>
+
+    <!-- Console Body -->
+    <div id="telemetry-body" class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 h-36 overflow-y-auto font-mono text-[11px] sm:text-xs space-y-1.5">
+      <!-- Logs injected dynamically -->
+    </div>
+  </section>
+
+  <!-- ==================== INTERACTIVE ENGINE SCRIPT ==================== -->
+  <script>
+    /**
+     * 1. NODE METADATA REGISTRY
+     * Stores detailed engineering specs for the Click-to-Inspect drawer.
+     */
+    const NODE_SPECS = {
+      internet: {
+        title: 'Internet / Visitors',
+        layer: 'Public Edge / External',
+        managed: 'External Clients',
+        color: '#38bdf8',
+        role: 'External browsers, recruiters, and automated uptime probes initiating TLS 1.3 HTTPS requests to the online CV domain.',
+        security: 'All HTTP traffic is redirected to HTTPS (:443). Direct access to backend pods or control plane nodes is strictly blocked.',
+        upstream: ['Public DNS'],
+        downstream: ['Load Balancer VM']
+      },
+      telegram: {
+        title: 'Private Telegram Channel',
+        layer: 'External Alerting',
+        managed: 'Telegram Bot API',
+        color: '#10b981',
+        role: 'Real-time private notification channel receiving contact form submissions, visitor event alerts, and critical cluster health messages.',
+        security: 'Bot token stored as an encrypted Kubernetes Secret inside ns: cv-backend. Strictly outbound-only communication.',
+        upstream: ['Isolated Backend Pods'],
+        downstream: ['Engineer Mobile / Desktop']
+      },
+      hypervisor: {
+        title: 'Hypervisor Host Layer',
+        layer: 'Bare-Metal / Virtualization',
+        managed: 'Terraform Provider',
+        color: '#a855f7',
+        role: 'Physical host running virtualized infrastructure VMs (Load Balancer VM and Kubernetes Cluster nodes) with resource isolation.',
+        security: 'Management interface isolated on private VLAN. VM lifecycle is declaratively managed via Terraform.',
+        upstream: ['Jenkins Failover Server (Terraform)'],
+        downstream: ['Load Balancer VM', 'Kubernetes Cluster']
+      },
+      lb: {
+        title: 'Load Balancer VM',
+        layer: 'Hypervisor / Edge Proxy',
+        managed: 'Terraform + Ansible',
+        color: '#38bdf8',
+        role: 'Dedicated edge VM running reverse proxy / load balancing to distribute incoming HTTPS traffic to the Kubernetes Traefik Ingress Controller.',
+        security: 'VM provisioned via Terraform; OS hardening, firewall rules, and proxy configs enforced idempotently via Ansible playbooks.',
+        upstream: ['Internet / Visitors', 'Ansible Automation', 'Jenkins (Terraform)'],
+        downstream: ['Traefik Ingress Controller']
+      },
+      k8s: {
+        title: 'Kubernetes Cluster',
+        layer: 'Hypervisor / Orchestration',
+        managed: 'Terraform + GitLab CI/CD',
+        color: '#38bdf8',
+        role: 'Container orchestration platform hosting segmented namespaces for the Online CV Frontend and Isolated Backend services.',
+        security: 'RBAC enforced, namespace-level NetworkPolicies isolate backend workloads, and App CI/CD uses scoped deployment tokens.',
+        upstream: ['GitLab Server (App CI/CD)', 'Jenkins (Terraform)', 'Load Balancer VM'],
+        downstream: ['Traefik Ingress', 'ns: cv-frontend', 'ns: cv-backend']
+      },
+      traefik: {
+        title: 'Traefik Ingress Controller',
+        layer: 'K8s / Ingress Layer',
+        managed: 'Kubernetes Manifests',
+        color: '#38bdf8',
+        role: 'Cluster-level HTTPS Ingress Controller terminating/re-encrypting TLS traffic from the Load Balancer VM and routing requests to Frontend or Backend services.',
+        security: 'Strict host/path routing rules, rate-limiting middleware, and security headers applied to all routes.',
+        upstream: ['Load Balancer VM'],
+        downstream: ['Online CV Frontend Pods', 'Isolated Backend Pods']
+      },
+      frontend: {
+        title: 'Online CV Frontend Pods',
+        layer: 'ns: cv-frontend',
+        managed: 'GitLab App CI/CD',
+        color: '#38bdf8',
+        role: 'Serves the interactive Online CV web application with high availability across replicated stateless pods.',
+        security: 'Read-only root filesystem, non-root container user, and zero direct access to Telegram credentials.',
+        upstream: ['Traefik Ingress Controller', 'GitLab Server'],
+        downstream: ['Traefik (API/Form POST)']
+      },
+      backend: {
+        title: 'Isolated Backend Pods',
+        layer: 'ns: cv-backend',
+        managed: 'GitLab App CI/CD',
+        color: '#10b981',
+        role: 'Processes contact form submissions, tracks portfolio event mechanics, and dispatches formatted alerts to the Private Telegram Channel.',
+        security: 'Enforced Kubernetes NetworkPolicy restricts ingress strictly to Traefik and egress strictly to Telegram API endpoints.',
+        upstream: ['Traefik Ingress Controller', 'GitLab Server'],
+        downstream: ['Private Telegram Channel']
+      },
+      gitlab: {
+        title: 'GitLab Server',
+        layer: 'Control Plane (Separate VM)',
+        managed: 'Terraform (Jenkins IaC)',
+        color: '#f59e0b',
+        role: 'Self-hosted Git repository and App CI/CD runner building container images and deploying application updates to the Kubernetes Cluster.',
+        security: 'Hosted on an independent VM provisioned by Terraform. Separated from IaC pipelines so a GitLab outage cannot block infrastructure recovery.',
+        upstream: ['Jenkins Failover Server (Terraform)'],
+        downstream: ['Kubernetes Cluster']
+      },
+      jenkins: {
+        title: 'Jenkins Failover Server',
+        layer: 'Control Plane / IaC CI/CD',
+        managed: 'Independent Failover Host',
+        color: '#a855f7',
+        role: 'Runs Terraform CI/CD pipelines independently from GitLab to provision and recover the Hypervisor VMs, Kubernetes Cluster, Load Balancer, and GitLab Server.',
+        security: 'Decoupled failover architecture guarantees infrastructure-as-code recovery even if GitLab is completely offline.',
+        upstream: ['MinIO (S3 Backend)'],
+        downstream: ['MinIO (State Lock/Push)', 'Hypervisor', 'Load Balancer VM', 'K8s Cluster', 'GitLab Server']
+      },
+      minio: {
+        title: 'MinIO (S3 Backend)',
+        layer: 'Control Plane / State Storage',
+        managed: 'Object Storage Service',
+        color: '#a855f7',
+        role: 'S3-compatible object storage hosting versioned Terraform .tfstate files with state locking for safe, concurrent IaC runs.',
+        security: 'Server-side encryption enabled, bucket versioning active for instant state rollback, and access restricted to Jenkins/Terraform.',
+        upstream: ['Jenkins Failover Server'],
+        downstream: ['Jenkins Failover Server']
+      },
+      ansible: {
+        title: 'Ansible Automation',
+        layer: 'Control Plane / Config Mgmt',
+        managed: 'Declarative Playbooks',
+        color: '#a855f7',
+        role: 'Connects over SSH to the Load Balancer VM to declaratively configure reverse proxy upstreams, TLS ciphers, and OS security baselines.',
+        security: 'Agentless SSH execution using short-lived/encrypted vault keys with idempotent playbook verification.',
+        upstream: ['Jenkins Failover Server'],
+        downstream: ['Load Balancer VM']
+      }
+    };
+
+    /**
+     * 2. TOPOLOGY CONNECTIONS DEFINITION
+     * Defines every animated SVG path, its flow category, ports, and curve shaping.
+     */
+    const FLOW_COLORS = {
+      traffic: '#38bdf8',
+      alert: '#10b981',
+      cicd: '#f59e0b',
+      iac: '#a855f7'
+    };
+
+    const CONNECTIONS = [
+      // Live Traffic (Cyan)
+      { id: 'c-net-lb',      from: 'internet', to: 'lb',       fromPort: 'bottom', toPort: 'top',    flow: 'traffic', duration: 2.6, curve: 0 },
+      { id: 'c-lb-traefik',  from: 'lb',       to: 'traefik',  fromPort: 'right',  toPort: 'left',   flow: 'traffic', duration: 2.2, curve: 0 },
+      { id: 'c-tr-front',    from: 'traefik',  to: 'frontend', fromPort: 'right',  toPort: 'left',   flow: 'traffic', duration: 2.0, curve: -18 },
+      { id: 'c-tr-back',     from: 'traefik',  to: 'backend',  fromPort: 'right',  toPort: 'left',   flow: 'traffic', duration: 2.2, curve: 18 },
+
+      // Alert Pipeline (Emerald)
+      { id: 'c-back-tg',     from: 'backend',  to: 'telegram', fromPort: 'top',    toPort: 'bottom', flow: 'alert',   duration: 2.5, curve: 35 },
+
+      // App CI/CD (Amber)
+      { id: 'c-gl-k8s',      from: 'gitlab',   to: 'k8s',      fromPort: 'top',    toPort: 'bottom', flow: 'cicd',    duration: 3.0, curve: -30 },
+
+      // IaC & Failover (Purple)
+      { id: 'c-jk-minio',    from: 'jenkins',  to: 'minio',    fromPort: 'right',  toPort: 'left',   flow: 'iac',     duration: 2.2, curve: 0, bidirectional: true },
+      { id: 'c-jk-gl',       from: 'jenkins',  to: 'gitlab',   fromPort: 'left',   toPort: 'right',  flow: 'iac',     duration: 2.5, curve: 0 },
+      { id: 'c-jk-hyp',      from: 'jenkins',  to: 'hypervisor', fromPort: 'top',  toPort: 'bottom', flow: 'iac',     duration: 3.1, curve: 0 },
+      { id: 'c-jk-lb',       from: 'jenkins',  to: 'lb',       fromPort: 'top',    toPort: 'bottom', flow: 'iac',     duration: 3.4, curve: -45 },
+      { id: 'c-jk-k8s',      from: 'jenkins',  to: 'k8s',      fromPort: 'top',    toPort: 'bottom', flow: 'iac',     duration: 3.2, curve: 35 },
+      { id: 'c-ans-lb',      from: 'ansible',  to: 'lb',       fromPort: 'top',    toPort: 'bottom', flow: 'iac',     duration: 3.6, curve: 55 }
+    ];
+
+    // State
+    let activeFilter = 'all';
+    let selectedNodeId = null;
+    let isConsoleCollapsed = false;
+
+    // DOM References
+    const canvasEl = document.getElementById('arch-canvas');
+    const pathsLayer = document.getElementById('svg-paths-layer');
+    const particlesLayer = document.getElementById('svg-particles-layer');
+    const burstsLayer = document.getElementById('svg-bursts-layer');
+    const telemetryBody = document.getElementById('telemetry-body');
+
+    /**
+     * Helper: Compute port coordinates of a DOM element relative to #arch-canvas
+     */
+    function getPortCoords(nodeId, port) {
+      const el = document.getElementById(`node-${nodeId}`);
+      if (!el) return { x: 0, y: 0 };
+
+      const canvasRect = canvasEl.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+
+      const left = rect.left - canvasRect.left;
+      const top = rect.top - canvasRect.top;
+      const width = rect.width;
+      const height = rect.height;
+
+      switch (port) {
+        case 'top':    return { x: left + width / 2, y: top };
+        case 'bottom': return { x: left + width / 2, y: top + height };
+        case 'left':   return { x: left, y: top + height / 2 };
+        case 'right':  return { x: left + width, y: top + height / 2 };
+        default:       return { x: left + width / 2, y: top + height / 2 };
+      }
+    }
+
+    /**
+     * Helper: Build smooth Cubic Bezier path string between two ports
+     */
+    function buildCurvePath(p1, p2, fromPort, toPort, curveOffset = 0) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy);
+      const tension = Math.min(dist * 0.45, 90);
+
+      let c1x = p1.x, c1y = p1.y;
+      let c2x = p2.x, c2y = p2.y;
+
+      if (fromPort === 'right')  c1x += tension;
+      if (fromPort === 'left')   c1x -= tension;
+      if (fromPort === 'bottom') c1y += tension;
+      if (fromPort === 'top')    c1y -= tension;
+
+      if (toPort === 'right')  c2x += tension;
+      if (toPort === 'left')   c2x -= tension;
+      if (toPort === 'bottom') c2y += tension;
+      if (toPort === 'top')    c2y -= tension;
+
+      // Apply subtle offset to avoid overlapping parallel lines
+      if (fromPort === 'top' || fromPort === 'bottom') {
+        c1x += curveOffset;
+        c2x += curveOffset;
+      } else {
+        c1y += curveOffset;
+        c2y += curveOffset;
+      }
+
+      return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+
+    /**
+     * 3. RENDER ALL SVG PATHS & CONTINUOUS ANIMATED PARTICLES
+     */
+    function renderConnections() {
+      pathsLayer.innerHTML = '';
+      particlesLayer.innerHTML = '';
+
+      CONNECTIONS.forEach((conn, idx) => {
+        const p1 = getPortCoords(conn.from, conn.fromPort);
+        const p2 = getPortCoords(conn.to, conn.toPort);
+        const d = buildCurvePath(p1, p2, conn.fromPort, conn.toPort, conn.curve);
+        const color = FLOW_COLORS[conn.flow];
+
+        // Create SVG Path
+        const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pathEl.setAttribute('id', conn.id);
+        pathEl.setAttribute('d', d);
+        pathEl.setAttribute('stroke', color);
+        pathEl.setAttribute('stroke-width', '1.8');
+        pathEl.setAttribute('stroke-opacity', '0.65');
+        pathEl.setAttribute('class', 'arch-path');
+        pathEl.setAttribute('data-flow', conn.flow);
+        pathEl.setAttribute('data-from', conn.from);
+        pathEl.setAttribute('data-to', conn.to);
+        pathEl.setAttribute('marker-end', `url(#arrow-${conn.flow})`);
+        if (conn.bidirectional) {
+          pathEl.setAttribute('marker-start', `url(#arrow-${conn.flow})`);
+        }
+        if (conn.flow === 'iac') {
+          pathEl.setAttribute('stroke-dasharray', '5 4');
+        }
+        pathsLayer.appendChild(pathEl);
+
+        // Create Continuous Glowing Particle along path
+        const particle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        particle.setAttribute('r', '3.2');
+        particle.setAttribute('fill', color);
+        particle.setAttribute('data-flow', conn.flow);
+        particle.setAttribute('data-from', conn.from);
+        particle.setAttribute('data-to', conn.to);
+        particle.setAttribute('class', 'arch-particle');
+        particle.style.filter = `drop-shadow(0 0 5px ${color})`;
+
+        const animateMotion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+        animateMotion.setAttribute('dur', `${conn.duration}s`);
+        animateMotion.setAttribute('repeatCount', 'indefinite');
+        animateMotion.setAttribute('begin', `${(idx * 0.35).toFixed(2)}s`);
+
+        const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
+        mpath.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${conn.id}`);
+        mpath.setAttribute('href', `#${conn.id}`);
+
+        animateMotion.appendChild(mpath);
+        particle.appendChild(animateMotion);
+        particlesLayer.appendChild(particle);
+      });
+
+      applyVisualState();
+    }
+
+    /**
+     * 4. APPLY FLOW FILTER & SELECTED NODE HIGHLIGHTING
+     */
+    function applyVisualState() {
+      const paths = pathsLayer.querySelectorAll('.arch-path');
+      const particles = particlesLayer.querySelectorAll('.arch-particle');
+
+      paths.forEach((p) => {
+        const flow = p.getAttribute('data-flow');
+        const from = p.getAttribute('data-from');
+        const to = p.getAttribute('data-to');
+
+        const matchesFilter = activeFilter === 'all' || flow === activeFilter;
+        const matchesNode = !selectedNodeId || from === selectedNodeId || to === selectedNodeId;
+
+        p.classList.remove('arch-path-dimmed', 'arch-path-highlighted');
+        if (!matchesFilter || !matchesNode) {
+          p.classList.add('arch-path-dimmed');
+        } else if (selectedNodeId || activeFilter !== 'all') {
+          p.classList.add('arch-path-highlighted');
+        }
+      });
+
+      particles.forEach((pt) => {
+        const flow = pt.getAttribute('data-flow');
+        const from = pt.getAttribute('data-from');
+        const to = pt.getAttribute('data-to');
+        const visible = (activeFilter === 'all' || flow === activeFilter) &&
+                        (!selectedNodeId || from === selectedNodeId || to === selectedNodeId);
+        pt.style.opacity = visible ? '1' : '0.08';
+      });
+    }
+
+    /**
+     * 5. LIVE TELEMETRY CONSOLE LOGGER
+     */
+    function logTelemetry(tag, message, colorClass = 'text-sky-400') {
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+      const line = document.createElement('div');
+      line.className = 'flex items-start gap-2 leading-snug';
+      line.innerHTML = `
+        <span class="text-slate-500 shrink-0">[${ts}]</span>
+        <span class="${colorClass} font-semibold shrink-0">[${tag}]</span>
+        <span class="text-slate-300">${message}</span>
+      `;
+      telemetryBody.appendChild(line);
+      telemetryBody.scrollTop = telemetryBody.scrollHeight;
+    }
+
+    /**
+     * 6. HIGH-VISIBILITY BURST PULSE GENERATOR FOR SIMULATIONS
+     */
+    function fireBurst(connId, color, durationMs = 950) {
+      const pathEl = document.getElementById(connId);
+      if (!pathEl) return;
+
+      const burst = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      burst.setAttribute('r', '6.5');
+      burst.setAttribute('fill', '#ffffff');
+      burst.setAttribute('stroke', color);
+      burst.setAttribute('stroke-width', '3');
+      burst.setAttribute('filter', 'url(#glow-strong)');
+
+      const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+      anim.setAttribute('dur', `${durationMs}ms`);
+      anim.setAttribute('fill', 'freeze');
+
+      const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
+      mpath.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${connId}`);
+      mpath.setAttribute('href', `#${connId}`);
+
+      anim.appendChild(mpath);
+      burst.appendChild(anim);
+      burstsLayer.appendChild(burst);
+
+      setTimeout(() => {
+        if (burst.parentNode) burst.parentNode.removeChild(burst);
+      }, durationMs + 100);
+    }
+
+    function pulseNode(nodeId) {
+      const el = document.getElementById(`node-${nodeId}`);
+      if (!el) return;
+      el.classList.remove('node-pulse');
+      void el.offsetWidth; // trigger reflow
+      el.classList.add('node-pulse');
+    }
+
+    /**
+     * 7. INTERACTIVE SIMULATIONS
+     */
+    // Simulation 1: HTTPS Visit
+    document.getElementById('sim-https').addEventListener('click', () => {
+      logTelemetry('TRAFFIC', 'Incoming HTTPS GET / from Visitor (TLS 1.3 handshake OK)', 'text-sky-400');
+      pulseNode('internet');
+      fireBurst('c-net-lb', '#38bdf8', 800);
+
+      setTimeout(() => {
+        pulseNode('lb');
+        logTelemetry('TRAFFIC', 'Load Balancer VM forwarding encrypted request -> Traefik Ingress (:443)', 'text-sky-400');
+        fireBurst('c-lb-traefik', '#38bdf8', 750);
+      }, 750);
+
+      setTimeout(() => {
+        pulseNode('traefik');
+        logTelemetry('TRAFFIC', 'Traefik Ingress matched Host rule -> routing to ns:cv-frontend', 'text-sky-400');
+        fireBurst('c-tr-front', '#38bdf8', 700);
+      }, 1500);
+
+      setTimeout(() => {
+        pulseNode('frontend');
+        logTelemetry('TRAFFIC', '200 OK served by Online CV Frontend Pod (latency: 14ms)', 'text-emerald-400');
+      }, 2200);
+    });
+
+    // Simulation 2: Contact Form Alert
+    document.getElementById('sim-alert').addEventListener('click', () => {
+      logTelemetry('EVENT', 'Visitor submitted Contact Form on ns:cv-frontend (POST /api/contact)', 'text-sky-400');
+      pulseNode('frontend');
+      fireBurst('c-tr-back', '#10b981', 800);
+
+      setTimeout(() => {
+        pulseNode('traefik');
+        pulseNode('backend');
+        logTelemetry('BACKEND', 'Isolated Backend Pod (ns:cv-backend) validated payload & sanitized input', 'text-emerald-400');
+        fireBurst('c-back-tg', '#10b981', 900);
+      }, 850);
+
+      setTimeout(() => {
+        pulseNode('telegram');
+        logTelemetry('ALERT', 'Encrypted notification delivered to Private Telegram Channel (HTTP 200)', 'text-emerald-400');
+      }, 1750);
+    });
+
+    // Simulation 3: IaC Failover Run
+    document.getElementById('sim-iac').addEventListener('click', () => {
+      logTelemetry('IAC', 'Jenkins Failover Server triggered independent Terraform pipeline...', 'text-purple-400');
+      pulseNode('jenkins');
+      fireBurst('c-jk-minio', '#a855f7', 750);
+
+      setTimeout(() => {
+        pulseNode('minio');
+        logTelemetry('STATE', 'Acquired S3 state lock & pulled terraform.tfstate from MinIO', 'text-purple-400');
+      }, 750);
+
+      setTimeout(() => {
+        logTelemetry('IAC', 'terraform apply: Reconciling Hypervisor, K8s Cluster, LB VM & GitLab VM', 'text-purple-400');
+        fireBurst('c-jk-hyp', '#a855f7', 900);
+        fireBurst('c-jk-k8s', '#a855f7', 950);
+        fireBurst('c-jk-lb', '#a855f7', 950);
+        fireBurst('c-jk-gl', '#a855f7', 850);
+      }, 1450);
+
+      setTimeout(() => {
+        pulseNode('hypervisor');
+        pulseNode('k8s');
+        pulseNode('gitlab');
+        logTelemetry('ANSIBLE', 'Ansible Automation executing proxy & hardening playbook on Load Balancer VM', 'text-fuchsia-400');
+        pulseNode('ansible');
+        fireBurst('c-ans-lb', '#a855f7', 900);
+      }, 2400);
+
+      setTimeout(() => {
+        pulseNode('lb');
+        fireBurst('c-jk-minio', '#a855f7', 700);
+        logTelemetry('STATE', 'Updated terraform.tfstate pushed to MinIO S3 & lock released. Failover verified.', 'text-emerald-400');
+      }, 3350);
+    });
+
+    /**
+     * 8. FLOW FILTER PILLS INTERACTION
+     */
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.getAttribute('data-filter');
+
+        document.querySelectorAll('.filter-pill').forEach((b) => {
+          b.classList.remove('active', 'border-sky-400/50', 'bg-sky-500/15', 'text-sky-300', 'shadow-[0_0_12px_rgba(56,189,248,0.2)]');
+          b.classList.add('border-slate-700/80', 'bg-slate-900/60', 'text-slate-400');
+        });
+
+        btn.classList.add('active', 'border-sky-400/50', 'bg-sky-500/15', 'text-sky-300', 'shadow-[0_0_12px_rgba(56,189,248,0.2)]');
+        btn.classList.remove('border-slate-700/80', 'bg-slate-900/60', 'text-slate-400');
+
+        applyVisualState();
+        logTelemetry('FILTER', `Topology view filtered to: ${activeFilter.toUpperCase()}`, 'text-slate-400');
+      });
+    });
+
+    /**
+     * 9. CLICK-TO-INSPECT SIDE PANEL LOGIC
+     */
+    const inspectorPanel = document.getElementById('inspector-panel');
+    const inspectorBackdrop = document.getElementById('inspector-backdrop');
+
+    function openInspector(nodeId) {
+      const spec = NODE_SPECS[nodeId];
+      if (!spec) return;
+
+      selectedNodeId = nodeId;
+      document.querySelectorAll('.arch-node').forEach((n) => n.classList.remove('node-selected'));
+      const nodeEl = document.getElementById(`node-${nodeId}`);
+      if (nodeEl) nodeEl.classList.add('node-selected');
+
+      document.getElementById('insp-title').textContent = spec.title;
+      document.getElementById('insp-dot').style.backgroundColor = spec.color;
+      document.getElementById('insp-layer').textContent = spec.layer;
+      document.getElementById('insp-managed').textContent = spec.managed;
+      document.getElementById('insp-role').textContent = spec.role;
+      document.getElementById('insp-security').textContent = spec.security;
+
+      const upEl = document.getElementById('insp-upstream');
+      upEl.innerHTML = spec.upstream.map(u => `<span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 font-mono text-[11px] text-slate-300">${u}</span>`).join('');
+
+      const downEl = document.getElementById('insp-downstream');
+      downEl.innerHTML = spec.downstream.map(d => `<span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 font-mono text-[11px] text-sky-300">${d}</span>`).join('');
+
+      inspectorBackdrop.classList.remove('hidden');
+      inspectorPanel.classList.remove('translate-x-full');
+      applyVisualState();
+    }
+
+    function closeInspector() {
+      selectedNodeId = null;
+      document.querySelectorAll('.arch-node').forEach((n) => n.classList.remove('node-selected'));
+      inspectorPanel.classList.add('translate-x-full');
+      inspectorBackdrop.classList.add('hidden');
+      applyVisualState();
+    }
+
+    document.querySelectorAll('.arch-node').forEach((node) => {
+      node.addEventListener('click', (e) => {
+        e.stopPropagation(); // prevent parent container (Hypervisor/K8s) from overriding child click
+        const nodeId = node.getAttribute('data-node');
+        openInspector(nodeId);
+      });
+    });
+
+    document.getElementById('close-inspector').addEventListener('click', closeInspector);
+    inspectorBackdrop.addEventListener('click', closeInspector);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeInspector();
+    });
+
+    /**
+     * 10. TELEMETRY CONSOLE CONTROLS
+     */
+    document.getElementById('clear-logs').addEventListener('click', () => {
+      telemetryBody.innerHTML = '';
+      logTelemetry('SYS', 'Telemetry buffer cleared.', 'text-slate-400');
+    });
+
+    document.getElementById('toggle-console').addEventListener('click', (e) => {
+      isConsoleCollapsed = !isConsoleCollapsed;
+      telemetryBody.classList.toggle('hidden', isConsoleCollapsed);
+      e.target.textContent = isConsoleCollapsed ? 'Expand' : 'Collapse';
+    });
+
+    /**
+     * 11. INITIALIZATION & RESPONSIVE RESIZE HANDLING
+     */
+    window.addEventListener('load', () => {
+      renderConnections();
+      logTelemetry('SYS', 'Infra.Topology initialized. All 12 architecture nodes online.', 'text-emerald-400');
+      logTelemetry('SYS', 'Continuous SVG packet telemetry active. Click any node to inspect or run a simulation.', 'text-sky-400');
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderConnections, 80);
+    });
+
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => renderConnections());
+      ro.observe(canvasEl);
+    }
+  </script>
+</body>
+</html>
