@@ -155,6 +155,7 @@
             margin-bottom: 1rem;
             background: linear-gradient(to right, #fff, #94a3b8);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
         }
 
@@ -530,6 +531,184 @@
             0% { right: 10px; transform: translateY(-50%) scale(1); }
             100% { right: 25px; transform: translateY(-50%) scale(1.1); } /* Moves left into the text */
         }
+
+        /* --- Live Architecture Banner --- */
+        .arch-banner {
+            margin-top: 2rem;
+            width: 100%;
+            max-width: 540px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1.25rem;
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            border-radius: 12px;
+            color: var(--text-primary);
+            text-decoration: none;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .arch-banner:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-color);
+            box-shadow: 0 12px 28px rgba(56, 189, 248, 0.2);
+            background: rgba(30, 41, 59, 0.92);
+        }
+
+        .arch-banner-left {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+        }
+
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--success);
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .live-dot::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid var(--success);
+            animation: pulse-ring 1.8s infinite ease-out;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.9; }
+            100% { transform: scale(1.9); opacity: 0; }
+        }
+
+        .arch-banner-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: block;
+        }
+
+        .arch-banner-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            display: block;
+            margin-top: 2px;
+        }
+
+        .arch-banner-cta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 0.45rem 0.8rem;
+            border-radius: 8px;
+            white-space: nowrap;
+            transition: all 0.25s ease;
+        }
+
+        .arch-banner:hover .arch-banner-cta {
+            background: var(--accent-color);
+            color: #0f172a;
+        }
+
+        .arch-banner:hover .arch-banner-cta i {
+            transform: translateX(3px);
+        }
+
+        .arch-banner-cta i {
+            transition: transform 0.25s ease;
+            margin-left: 4px;
+        }
+
+        /* --- Architecture Modal Overlay --- */
+        .arch-modal-content {
+            width: 94vw;
+            height: 90vh;
+            max-width: 1440px;
+            background: #0b1120;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+        }
+
+        .arch-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1.25rem;
+            background: var(--card-bg);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .arch-modal-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .arch-modal-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .arch-modal-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .arch-modal-btn:hover {
+            color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+
+        .arch-modal-iframe {
+            width: 100%;
+            flex: 1;
+            border: none;
+            background: #0f172a;
+        }
+
+        @media (max-width: 600px) {
+            .arch-banner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .arch-banner-cta {
+                width: 100%;
+                text-align: center;
+            }
+            .arch-modal-content {
+                width: 98vw;
+                height: 92vh;
+            }
+        }
     </style>
 </head>
 <body>
@@ -570,6 +749,16 @@
         <a href="Ashutosh_linux.docx" download class="btn btn-outline explode-trigger">
            Download Resume <i class="fas fa-download"></i>
         </a>
+    </div>
+    <div class="arch-banner explode-trigger" onclick="openArchModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')openArchModal()">
+        <div class="arch-banner-left">
+            <span class="live-dot"></span>
+            <div>
+                <span class="arch-banner-title">How This Portfolio Is Deployed</span>
+                <span class="arch-banner-sub">K8s • Traefik • Terraform • Ansible • GitLab CI/CD</span>
+            </div>
+        </div>
+        <span class="arch-banner-cta">Live Diagram <i class="fas fa-arrow-right"></i></span>
     </div>
     </header>
 
@@ -757,6 +946,26 @@
         <button onclick="submitForm()" class="btn">Send <i class="fas fa-paper-plane"></i></button>
     </div>
   </div>
+</div>
+<!-- Architecture Diagram Modal -->
+<div id="archPopup" class="popup-overlay" onclick="if(event.target === this) closeArchModal()">
+    <div class="arch-modal-content">
+        <div class="arch-modal-header">
+            <div class="arch-modal-title">
+                <span class="live-dot"></span>
+                <span>live_architecture.diagram</span>
+            </div>
+            <div class="arch-modal-controls">
+                <a href="architecture.html" target="_blank" class="arch-modal-btn">
+                    <i class="fas fa-external-link-alt"></i> Fullscreen
+                </a>
+                <button onclick="closeArchModal()" class="arch-modal-btn" aria-label="Close">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+        <iframe id="archFrame" data-src="architecture.html" class="arch-modal-iframe" title="Live Deployment Architecture"></iframe>
+    </div>
 </div>
 <script>
   const API_URL = 'https://ops101.in/contactform'; 
@@ -974,6 +1183,27 @@
         // Start animation
         animate();
     })();
+        function openArchModal() {
+        const popup = document.getElementById('archPopup');
+        const frame = document.getElementById('archFrame');
+        if (!frame.getAttribute('src')) {
+            frame.setAttribute('src', frame.getAttribute('data-src'));
+        }
+        popup.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeArchModal() {
+        document.getElementById('archPopup').classList.remove('active');
+        document.body.style.overflow = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeArchModal();
+            closeContactForm();
+        }
+    });
 </script>
 </body>
 </html>
